@@ -1931,7 +1931,7 @@ Anonymous marketing-site visitor evaluating the product before signing up.
 - **Persona:** analyst
 - **Feature:** billing
 - **Entry point:** any API call that exceeds plan/token limits
-- **Preconditions:** billing on; user over their limit
+- **Preconditions:** billing on; user over their limit. **Since 2026-11-28 an account with no plan, or on a trial, has a limit too: USD 1 of LLM a day** (`NO_PLAN_DAILY_COST_LIMIT_USD`, `TRIAL_DAILY_COST_LIMIT_USD`; owner rule). Before, no plan meant no dollar ceiling at all on the hosted service. Self-hosted (billing off) is unchanged, see SCN-101. Tests: `backend/tests/unit/test_unpaid_accounts_spend_one_dollar_a_day.py`
 - **Steps:**
   1. User triggers a call that returns 402
 - **Expected result:** the caller surfaces "Plan limit reached. Upgrade at /pricing to continue." (typically a toast / chat error bubble)

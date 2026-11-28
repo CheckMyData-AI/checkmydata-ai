@@ -45,7 +45,7 @@ not backported to older commits.
 
 ## Security Measures in Place
 
-- JWT authentication with configurable expiry
+- JWT authentication with configurable expiry (PyJWT; the accepted algorithm is always the configured one, never the token's own)
 - Fernet encryption for stored credentials (`MASTER_ENCRYPTION_KEY`), **with key rotation** (F-CONN-05): `MASTER_ENCRYPTION_KEYS_OLD` holds retired keys for reading, new ciphertext is always written with the primary, and a key change detected at boot re-encrypts every stored secret onto it. See *Rotating the encryption key* below.
 - Rate limiting on every mutating endpoint except three documented exemptions (API.md › Rate Limiting)
 - SSH-exec command surface is the owner's (C-02, C-12): `ssh_command_template` and `ssh_pre_commands` are returned to the connection owner only and redacted for other members; creating or editing a connection is owner-only (`connections.py` create/update require `owner`); a new template carrying `{db_password}` is refused with 422; the server's built-in templates are served read-only from `GET /api/connections/exec-templates` and the form no longer writes one
@@ -106,3 +106,12 @@ light.
 `MASTER_ENCRYPTION_KEYS_OLD` accepts a comma-separated list and every entry is tried in
 order. A malformed entry raises at first use rather than being skipped — a silently
 ignored retired key is how a rotation appears to succeed while leaving rows unreadable.
+
+## Known advisories without a fixed release (2026-11-28)
+
+- **chromadb** (GHSA-f4j7-r4q5-qw2c, GHSA-36p7-vc44-83pf): code injection through the
+  Chroma HTTP server. CheckMyData embeds `PersistentClient` (no listener) or uses pgvector
+  on Postgres, so neither is reachable unless `CHROMA_SERVER_URL` points at a Chroma
+  server; the boot report logs that at CRITICAL. If you run one, keep it on a private
+  network no untrusted caller can reach. Guard:
+  `backend/tests/unit/ops/test_chromadb_server_is_never_reachable.py`.

@@ -262,15 +262,18 @@ class UsageService:
         except Exception:
             logger.warning("Entitlement lookup failed; using config limits", exc_info=True)
             from app.config import settings
+            from app.services.entitlement_service import unpaid_daily_cost_limit_usd
 
             daily = settings.user_daily_token_limit
             monthly = settings.user_monthly_token_limit
-            # No config counterpart for the dollar ceilings (row 1b): a spend cap is a
-            # statement about a subscription, and this branch is the one where we could
-            # not read which subscription it is. Falling back to the token brake alone
-            # loosens the gate; inventing a dollar figure here would enforce one nobody
-            # was sold.
-            daily_cost = monthly_cost = 0.0
+            # This branch cannot read which subscription the account has. Until
+            # 2026-11-28 it dropped the dollar ceiling entirely, so a failed lookup on
+            # the hosted service meant unlimited spend on the operator's key. It now
+            # falls back to what an account with NO plan may spend (USD 1 a day with
+            # billing on, nothing with billing off): an unidentified account is treated
+            # as an unpaid one, never as an unlimited one.
+            daily_cost = unpaid_daily_cost_limit_usd()
+            monthly_cost = 0.0
         if not daily and not monthly and not daily_cost and not monthly_cost:
             return None
         try:

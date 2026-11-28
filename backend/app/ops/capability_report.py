@@ -153,8 +153,9 @@ CLAIMS: tuple[Claim, ...] = (
         provided=lambda: False,
         consequence=(
             "a remote ChromaDB HTTP listener is configured, and the installed chromadb "
-            "carries GHSA-f4j7-r4q5-qw2c / PYSEC-2026-311 — pre-authentication code "
-            "injection, CRITICAL, with NO fixed version available. Embedded "
+            "carries GHSA-f4j7-r4q5-qw2c / PYSEC-2026-311 (pre-authentication code "
+            "injection) and GHSA-36p7-vc44-83pf (code injection by any caller holding "
+            "UPDATE_COLLECTION), both CRITICAL, with NO fixed version available. Embedded "
             "PersistentClient has no listener and so no pre-auth surface; setting this "
             "variable is what creates one"
         ),

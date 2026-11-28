@@ -5,7 +5,7 @@ import secrets
 from datetime import UTC, datetime, timedelta
 
 import bcrypt
-from jose import JWTError, jwt
+import jwt
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -64,9 +64,12 @@ class AuthService:
         return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
 
     def decode_token(self, token: str) -> dict | None:
+        # PyJWT, not python-jose (2026-11-28): jose <=3.5.0 carries GHSA-3qf3-8w2g-rqmx,
+        # an HMAC algorithm-confusion bypass with no fixed release. The accepted
+        # algorithm list is ALWAYS the one configured, never read from the token.
         try:
             return jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
-        except JWTError:
+        except jwt.PyJWTError:
             return None
 
     async def register(
