@@ -6,6 +6,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Security: Observatory remediation lane (2026-11-28)
+
+- **An unpaid account spends at most USD 1 of LLM a day on the hosted service.**
+  `_no_plan()` carried a daily dollar ceiling of 0 (unlimited), and
+  `UsageService.check_token_budget` dropped the dollar ceiling when it could not read the
+  subscription. With billing on, both meant unlimited spend on the operator's key. New
+  settings `NO_PLAN_DAILY_COST_LIMIT_USD` and `TRIAL_DAILY_COST_LIMIT_USD` (both `1.0`;
+  `0` = none; negative refuses to boot) cap an account with no plan, a lookup failure and
+  a `trialing` subscription. Billing off (self-hosted) is unchanged. Tests:
+  `tests/unit/test_unpaid_accounts_spend_one_dollar_a_day.py`.
+- **python-jose replaced by PyJWT.** python-jose <=3.5.0 carries GHSA-3qf3-8w2g-rqmx
+  (HMAC algorithm confusion) with no fixed release. `AuthService` keeps the same token
+  format; new tests refuse `alg: none` and a token that names another algorithm.
+- **Dependency floors** (`backend/pyproject.toml`, `backend/uv.lock` regenerated):
+  anyio 4.16.0, certifi 2026.11.20, cryptography 50.0.2, gitpython 3.2.1, PyJWT 2.15.1,
+  starlette 1.10.0. `sentry-sdk` is held below 3: 3.0 removed `sentry_sdk.scrubber`, which
+  `app/core/sentry.py` imports, so a fresh install failed every test that boots the app.
+- **chromadb has no fixed release** for GHSA-f4j7-r4q5-qw2c and GHSA-36p7-vc44-83pf, both
+  code injection through the Chroma HTTP server. The product never runs that server;
+  `tests/unit/ops/test_chromadb_server_is_never_reachable.py` fails if anything under
+  `app/` imports it or asks for `trust_remote_code`, and the boot capability report names
+  both advisories when `CHROMA_SERVER_URL` is set.
+
 ### Changed: Resend retired, email goes through Cloudflare Email Sending (2026-11-13)
 
 - The waitlist Worker (`frontend/worker/index.ts`) and the backend's transactional mail

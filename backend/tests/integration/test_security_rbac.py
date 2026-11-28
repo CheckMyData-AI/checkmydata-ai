@@ -7,8 +7,8 @@ and that JWT validation handles edge cases properly.
 import uuid
 from datetime import UTC, datetime, timedelta
 
+import jwt
 import pytest
-from jose import jwt
 
 from app.config import settings
 from tests.integration.conftest import auth_headers, register_user

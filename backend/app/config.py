@@ -1198,6 +1198,17 @@ class Settings(BaseSettings):
     user_daily_token_limit: int = 0
     user_monthly_token_limit: int = 0
 
+    # Owner rule, 2026-11-28 (Observatory remediation, CEO request abab6d00): an
+    # account that has paid nothing spends at most USD 1 of LLM a day on the hosted
+    # service. Applies ONLY with ``billing_enabled`` (the hosted service, where the
+    # operator's key pays); a self-hosted install with billing off pays its own
+    # provider bill and is untouched. ``NO_PLAN_*`` covers an account with no plan
+    # (none, canceled, unpaid, a plan the catalogue lost) and the lookup-failure
+    # fallback in ``UsageService.check_token_budget``; ``TRIAL_*`` caps a ``trialing``
+    # subscription below its plan's ceiling. 0 = no ceiling; negative refuses to boot.
+    no_plan_daily_cost_limit_usd: float = 1.0
+    trial_daily_cost_limit_usd: float = 1.0
+
     # ------------------------------------------------------------------
     # Billing / Stripe (T-BILL-1..9). Disabled by default: with
     # ``billing_enabled=False`` all billing routes 404 and entitlements
@@ -1312,6 +1323,14 @@ class Settings(BaseSettings):
             insight_ttl_days_warning=self.insight_ttl_days_warning,
             insight_ttl_days_critical=self.insight_ttl_days_critical,
         )
+
+    @model_validator(mode="after")
+    def _validate_unpaid_spend_ceilings(self) -> "Settings":
+        """A negative dollar ceiling would read as configured and behave as absent."""
+        for name in ("no_plan_daily_cost_limit_usd", "trial_daily_cost_limit_usd"):
+            if getattr(self, name) < 0:
+                raise ValueError(f"{name.upper()} must be >= 0 (0 = no ceiling)")
+        return self
 
     @model_validator(mode="after")
     def _validate_sql_loop_bounds(self) -> "Settings":

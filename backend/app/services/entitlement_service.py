@@ -132,11 +132,17 @@ class EntitlementService:
                 period_end=period_end,
             )
 
+        daily_cost = float(plan.daily_cost_limit_usd or 0)
+        if status == "trialing":
+            # A trial has paid nothing yet: it spends no more a day than an account
+            # with no plan at all (owner rule 2026-11-28), and never more than its plan.
+            daily_cost = _strictest_usd(daily_cost, float(settings.trial_daily_cost_limit_usd))
+
         return Entitlements(
             plan_id=plan.id,
             plan_name=plan.name,
             status=status,
-            daily_cost_limit_usd=float(plan.daily_cost_limit_usd or 0),
+            daily_cost_limit_usd=daily_cost,
             monthly_cost_limit_usd=float(plan.monthly_cost_limit_usd or 0),
             daily_token_limit=plan.daily_token_limit,
             monthly_token_limit=plan.monthly_token_limit,
@@ -298,6 +304,13 @@ class EntitlementService:
 
         Blocking an unpaid project outright is a product decision; when it is made,
         this is the one place it belongs.
+
+        **One ceiling is not zero (owner rule, 2026-11-28):** with billing on, an
+        account with no plan spends at most ``no_plan_daily_cost_limit_usd`` (USD 1) of
+        LLM a day. Billing on means the hosted service, where the operator's key pays
+        for every call, so "unlimited" there was unlimited spend on someone else's
+        account. With billing off (self-hosted) it stays 0: that install pays its own
+        provider and nobody sold it a ceiling.
         """
         return Entitlements(
             plan_id=NO_PLAN_ID,
@@ -309,9 +322,28 @@ class EntitlementService:
             max_projects=0,
             max_index_bytes=0,
             seats=1,
+            daily_cost_limit_usd=unpaid_daily_cost_limit_usd(),
             cancel_at_period_end=cancel_at_period_end,
             current_period_end=period_end,
         )
+
+
+def unpaid_daily_cost_limit_usd() -> float:
+    """The daily dollar ceiling for an account with no plan behind it; 0 = none.
+
+    Only the hosted service (billing on) has one. Shared by `_no_plan()` and by
+    `UsageService.check_token_budget`'s lookup-failure branch, so the two cannot
+    disagree about what an unidentified account may spend.
+    """
+    if not settings.billing_enabled:
+        return 0.0
+    return max(float(settings.no_plan_daily_cost_limit_usd), 0.0)
+
+
+def _strictest_usd(a: float, b: float) -> float:
+    """Lowest positive of two dollar limits; 0 = unlimited."""
+    values = [v for v in (a, b) if v and v > 0]
+    return min(values) if values else 0.0
 
 
 def _strictest(a: int, b: int) -> int:

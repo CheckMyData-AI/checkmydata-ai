@@ -5,9 +5,9 @@ from datetime import UTC, datetime, timedelta
 from unittest.mock import MagicMock, patch
 
 import bcrypt
+import jwt
 import pytest
 import pytest_asyncio
-from jose import jwt
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.models.base import Base
@@ -147,6 +147,40 @@ class TestDecodeToken:
             algorithm=JWT_ALGORITHM,
         )
         assert svc.decode_token(token) is None
+
+    @patch("app.services.auth_service.settings", _settings_mock())
+    def test_unsigned_token_is_refused(self):
+        """``alg: none`` must never verify, whatever the claims say."""
+        token = jwt.encode(
+            {"sub": "u", "email": "e@e.com", "exp": datetime.now(UTC) + timedelta(hours=1)},
+            None,
+            algorithm="none",
+        )
+        assert svc.decode_token(token) is None
+
+    @patch("app.services.auth_service.settings", _settings_mock())
+    def test_algorithm_named_by_the_token_is_not_trusted(self):
+        """GHSA-3qf3-8w2g-rqmx class: the token cannot pick its own algorithm.
+
+        Signed with the right secret but under HS512 while HS256 is configured, so
+        only an implementation that reads ``alg`` from the header would accept it.
+        """
+        token = jwt.encode(
+            {"sub": "u", "email": "e@e.com", "exp": datetime.now(UTC) + timedelta(hours=1)},
+            JWT_SECRET,
+            algorithm="HS512",
+        )
+        assert svc.decode_token(token) is None
+
+
+def test_python_jose_is_not_a_dependency():
+    """python-jose <=3.5.0 has no fixed release for GHSA-3qf3-8w2g-rqmx (2026-11-28)."""
+    from pathlib import Path
+
+    pyproject = (Path(__file__).resolve().parents[2] / "pyproject.toml").read_text()
+    runtime = pyproject.split("[project.optional-dependencies]")[0]
+    assert '"python-jose' not in runtime
+    assert '"PyJWT>=' in pyproject
 
 
 # ------------------------------------------------------------------ #
